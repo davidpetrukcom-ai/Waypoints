@@ -1,11 +1,11 @@
 id = "wp_coords"
 name = "Waypoints & Coords"
-version = "1.0.0"
-description = "Koordinaten immer im HUD und Waypoints: Taste 9 öffnet das Menü (setzen, an/aus, löschen), im HUD siehst du Richtung und Entfernung."
+version = "1.1.0"
+description = "Koordinaten immer im HUD und Waypoints: Taste M öffnet das Menü (setzen, an/aus, löschen), im HUD siehst du Richtung und Entfernung, in der Welt einen Lichtbalken."
 authors = ["David"]
 api = "0.1"
 side = "client"
-capabilities = ["game-read", "hud", "ui", "input", "storage"]
-experimental = ["ui", "input"]
+capabilities = ["game-read", "hud", "ui", "input", "render", "storage"]
+experimental = ["ui", "input", "render"]
 minecraft = "26.3"
 license = "Mod Test3 License V1.0"
