@@ -2,6 +2,7 @@ use horizon_mod_sdk::{
     Mod, Registration, game,
     hud::{self, Corner, Line},
     input::{self, Event},
+    render::{self, WorldBox, WorldPos, WorldShape},
     storage,
     ui::{self, ButtonWidget, ListWidget, Screen, TextWidget, Widget},
 };
@@ -164,6 +165,7 @@ impl Waypoints {
 
     fn refresh(&mut self) {
         let mut lines: Vec<(String, u32)> = Vec::new();
+        let mut beams: Vec<WorldShape> = Vec::new();
         if let Some(p) = game::get_player() {
             if self.coords {
                 lines.push((format!("XYZ {} {} {}", fl(p.x), fl(p.y), fl(p.z)), 0xFFFFFF));
@@ -183,6 +185,14 @@ impl Waypoints {
                 let target = (-dx).atan2(dz).to_degrees();
                 let rel = (target - p.yaw as f64 + 540.0).rem_euclid(360.0) - 180.0;
                 lines.push((format!("{} {} {}m", w.name, arrow(rel), dist.round() as i64), COLORS[i % COLORS.len()]));
+                let cx = w.x as f64 + 0.5;
+                let cz = w.z as f64 + 0.5;
+                beams.push(WorldShape::Cuboid(WorldBox {
+                    min: WorldPos { x: cx - 0.3, y: w.y as f64, z: cz - 0.3 },
+                    max: WorldPos { x: cx + 0.3, y: w.y as f64 + 300.0, z: cz + 0.3 },
+                    color: 0xFF000000 | COLORS[i % COLORS.len()],
+                    width: 3.0,
+                }));
                 n += 1;
             }
         }
@@ -190,6 +200,7 @@ impl Waypoints {
             return;
         }
         self.shown = lines.clone();
+        render::set_world_shapes(&[], &beams);
         if lines.is_empty() {
             hud::clear();
             return;
@@ -201,7 +212,7 @@ impl Waypoints {
 
 impl Mod for Waypoints {
     fn init() -> Result<(Self, Registration), String> {
-        input::register_key(KEY, "Waypoints-Menü", "key.keyboard.9")?;
+        input::register_key(KEY, "Waypoints-Menü", "key.keyboard.m")?;
         let (wps, coords) = load();
         Ok((
             Waypoints { wps, coords, sel: None, shown: Vec::new(), ticks: 0 },
