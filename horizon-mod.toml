@@ -1,4 +1,4 @@
-id = "Finx Client"
+id = "finx_client"
 name = "Mein Client"
 version = "2.1.0"
 description = "M: Shader an/aus, doppelt M: Shader-Liste. X und dann I/Y/U: Schnellauswahl. Dazu Koordinaten und Waypoints mit Balken."
