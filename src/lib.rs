@@ -8,17 +8,36 @@ use horizon_mod_sdk::{
 };
 
 const FILE: &str = "waypoints.txt";
-const KEY: &str = "wp_menu";
+const SHADER_FILE: &str = "shader.txt";
+const K_SHADER: &str = "shader_key";
+const K_HUB: &str = "hub_key";
+const K_I: &str = "hub_i";
+const K_Y: &str = "hub_y";
+const K_U: &str = "hub_u";
 const COLORS: [u32; 6] = [0x55FFFF, 0xFFAA00, 0x55FF55, 0xFF55FF, 0xFFFF55, 0xFF5555];
 const ARROWS: [&str; 8] = ["^", "^>", ">", "v>", "v", "<v", "<", "<^"];
 const MAX_WP: usize = 60;
 const MAX_LINES: usize = 12;
+const DOUBLE_TICKS: u64 = 8;
+const HUB_TICKS: u64 = 80;
+const MSG_TICKS: u64 = 40;
 
 const B_HERE: u32 = 1;
 const B_COORDS: u32 = 2;
 const L_LIST: u32 = 3;
 const B_TOGGLE: u32 = 4;
 const B_DELETE: u32 = 5;
+const S_LIST: u32 = 20;
+const S_APPLY: u32 = 21;
+const S_OFF: u32 = 22;
+const S_RELOAD: u32 = 23;
+const S_OPTIONS: u32 = 24;
+
+#[derive(Clone, Copy, PartialEq)]
+enum View {
+    Shader,
+    Wp,
+}
 
 struct Wp {
     name: String,
@@ -35,6 +54,13 @@ struct Waypoints {
     sel: Option<u32>,
     shown: Vec<(String, u32)>,
     ticks: u64,
+    view: View,
+    pack_sel: Option<u32>,
+    hint: Option<String>,
+    last_pack: String,
+    pending_m: Option<u64>,
+    hub_until: u64,
+    msg: Option<(String, u64)>,
 }
 
 fn clean(s: &str) -> String {
@@ -163,9 +189,83 @@ impl Waypoints {
         ui::open_screen(&Screen { title: "Waypoints".to_string(), widgets });
     }
 
+    fn say(&mut self, text: String) {
+        self.msg = Some((text, self.ticks + MSG_TICKS));
+        self.shown.clear();
+    }
+
+    fn toggle_shader(&mut self) {
+        let cur = ui::shader_pack();
+        if cur.is_empty() {
+            let packs = ui::shader_packs();
+            let target = if packs.contains(&self.last_pack) {
+                self.last_pack.clone()
+            } else {
+                packs.first().cloned().unwrap_or_default()
+            };
+            if target.is_empty() {
+                self.say("Keine Shader-Packs gefunden".to_string());
+                return;
+            }
+            ui::set_shader_pack(&target);
+            self.hint = Some(target.clone());
+            self.say(format!("Shader an: {target}"));
+        } else {
+            let _ = storage::set(SHADER_FILE, cur.as_bytes());
+            self.last_pack = cur;
+            ui::set_shader_pack("");
+            self.hint = Some(String::new());
+            self.say("Shader aus".to_string());
+        }
+    }
+
+    fn open_view(&mut self) {
+        match self.view {
+            View::Shader => self.open_shader(),
+            View::Wp => self.open_menu(),
+        }
+    }
+
+    fn open_shader(&mut self) {
+        let packs = ui::shader_packs();
+        let active = self.hint.clone().unwrap_or_else(ui::shader_pack);
+        let status = if active.is_empty() { "Shader: aus".to_string() } else { format!("Shader: {active}") };
+        if self.pack_sel.is_some_and(|i| i as usize >= packs.len()) {
+            self.pack_sel = None;
+        }
+        let mut widgets = vec![Widget::Text(TextWidget { id: 0, text: status, color: 0xFFFFFF })];
+        if packs.is_empty() {
+            widgets.push(Widget::Text(TextWidget {
+                id: 6,
+                text: "Keine Shader-Packs im Ordner shaderpacks".to_string(),
+                color: 0xAAAAAA,
+            }));
+        } else {
+            let rows: Vec<String> = packs
+                .iter()
+                .map(|p| format!("{} {}", if *p == active { "[an] " } else { "     " }, p))
+                .collect();
+            widgets.push(Widget::List(ListWidget { id: S_LIST, rows, selected: self.pack_sel }));
+            widgets.push(Widget::Button(ButtonWidget { id: S_APPLY, label: "Auswahl aktivieren".to_string() }));
+        }
+        widgets.push(Widget::Button(ButtonWidget { id: S_OFF, label: "Shader aus".to_string() }));
+        widgets.push(Widget::Button(ButtonWidget { id: S_RELOAD, label: "Neu laden".to_string() }));
+        widgets.push(Widget::Button(ButtonWidget { id: S_OPTIONS, label: "Pack-Optionen".to_string() }));
+        ui::open_screen(&Screen { title: "Shader".to_string(), widgets });
+    }
+
     fn refresh(&mut self) {
         let mut lines: Vec<(String, u32)> = Vec::new();
         let mut beams: Vec<WorldShape> = Vec::new();
+        if let Some((m, until)) = &self.msg {
+            if self.ticks < *until {
+                lines.push((m.clone(), 0xFFFF55));
+            }
+        }
+        if self.ticks < self.hub_until {
+            lines.push(("X-Auswahl:".to_string(), 0xFFFF55));
+            lines.push(("I Koordinaten  Y Waypoint  U Menü".to_string(), 0xFFFFFF));
+        }
         if let Some(p) = game::get_player() {
             if self.coords {
                 lines.push((format!("XYZ {} {} {}", fl(p.x), fl(p.y), fl(p.z)), 0xFFFFFF));
@@ -212,24 +312,88 @@ impl Waypoints {
 
 impl Mod for Waypoints {
     fn init() -> Result<(Self, Registration), String> {
-        input::register_key(KEY, "Waypoints-Menü", "key.keyboard.m")?;
+        input::register_key(K_SHADER, "Shader an/aus (doppelt: Liste)", "key.keyboard.m")?;
+        input::register_key(K_HUB, "Schnellauswahl", "key.keyboard.x")?;
+        input::register_key(K_I, "Auswahl: Koordinaten", "key.keyboard.i")?;
+        input::register_key(K_Y, "Auswahl: Waypoint setzen", "key.keyboard.y")?;
+        input::register_key(K_U, "Auswahl: Waypoint-Menü", "key.keyboard.u")?;
         let (wps, coords) = load();
+        let last_pack = storage::get(SHADER_FILE).and_then(|v| String::from_utf8(v).ok()).unwrap_or_default();
         Ok((
-            Waypoints { wps, coords, sel: None, shown: Vec::new(), ticks: 0 },
+            Waypoints {
+                wps,
+                coords,
+                sel: None,
+                shown: Vec::new(),
+                ticks: 0,
+                view: View::Wp,
+                pack_sel: None,
+                hint: None,
+                last_pack,
+                pending_m: None,
+                hub_until: 0,
+                msg: None,
+            },
             Registration::new().command("wp").on_tick(),
         ))
     }
 
     fn tick(&mut self, _tick: u64) {
+        self.ticks += 1;
+        let mut changed = false;
         for event in input::poll() {
-            if let Event::KeyDown(name) = event {
-                if name == KEY {
-                    self.open_menu();
+            let Event::KeyDown(name) = event else {
+                continue;
+            };
+            let hub_on = self.ticks < self.hub_until;
+            match name.as_str() {
+                K_SHADER => match self.pending_m {
+                    Some(t) if self.ticks - t <= DOUBLE_TICKS => {
+                        self.pending_m = None;
+                        self.view = View::Shader;
+                        self.hint = None;
+                        self.open_view();
+                    }
+                    _ => self.pending_m = Some(self.ticks),
+                },
+                K_HUB => {
+                    self.hub_until = self.ticks + HUB_TICKS;
+                    self.shown.clear();
+                    changed = true;
                 }
+                K_I if hub_on => {
+                    self.coords = !self.coords;
+                    self.save();
+                    self.hub_until = 0;
+                    let t = format!("Koordinaten: {}", if self.coords { "an" } else { "aus" });
+                    self.say(t);
+                    changed = true;
+                }
+                K_Y if hub_on => {
+                    self.hub_until = 0;
+                    let t = match self.add_here(None) {
+                        Ok(n) => format!("Waypoint '{n}' gesetzt"),
+                        Err(e) => e,
+                    };
+                    self.say(t);
+                    changed = true;
+                }
+                K_U if hub_on => {
+                    self.hub_until = 0;
+                    self.view = View::Wp;
+                    self.open_view();
+                }
+                _ => {}
             }
         }
-        self.ticks += 1;
-        if self.ticks % 5 == 0 {
+        if let Some(t) = self.pending_m {
+            if self.ticks - t > DOUBLE_TICKS {
+                self.pending_m = None;
+                self.toggle_shader();
+                changed = true;
+            }
+        }
+        if changed || self.ticks % 5 == 0 {
             self.refresh();
         }
     }
@@ -242,7 +406,14 @@ impl Mod for Waypoints {
         };
         match sub {
             "" | "menu" => {
-                self.open_menu();
+                self.view = View::Wp;
+                self.open_view();
+                Ok(None)
+            }
+            "shader" => {
+                self.view = View::Shader;
+                self.hint = None;
+                self.open_view();
                 Ok(None)
             }
             "add" => {
@@ -279,12 +450,31 @@ impl Mod for Waypoints {
                 let names: Vec<String> = self.wps.iter().map(|w| w.name.clone()).collect();
                 Ok(Some(names.join(", ")))
             }
-            _ => Err("Use /wp, /wp add [name], /wp del <name>, /wp toggle <name>, /wp coords, /wp list".to_string()),
+            _ => Err("Use /wp, /wp shader, /wp add [name], /wp del <name>, /wp toggle <name>, /wp coords, /wp list".to_string()),
         }
     }
 
     fn ui_select(&mut self, id: u32, row: u32) {
         match id {
+            S_LIST => self.pack_sel = Some(row),
+            S_APPLY => {
+                if let Some(i) = self.pack_sel {
+                    let packs = ui::shader_packs();
+                    if let Some(name) = packs.get(i as usize) {
+                        ui::set_shader_pack(name);
+                        self.hint = Some(name.clone());
+                    }
+                }
+            }
+            S_OFF => {
+                ui::set_shader_pack("");
+                self.hint = Some(String::new());
+            }
+            S_RELOAD => ui::reload_shader_pack(),
+            S_OPTIONS => {
+                let _ = ui::open_shader_options();
+                return;
+            }
             B_HERE => {
                 let _ = self.add_here(None);
             }
@@ -315,7 +505,7 @@ impl Mod for Waypoints {
             }
             _ => return,
         }
-        self.open_menu();
+        self.open_view();
     }
 }
 
