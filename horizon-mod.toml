@@ -1,8 +1,9 @@
-id = "finx_client"
-name = "Mein Client"
-version = "2.1.0"
-description = "M: Shader an/aus, doppelt M: Shader-Liste. X und dann I/Y/U: Schnellauswahl. Dazu Koordinaten und Waypoints mit Balken."
+id = "wp_coords"
+name = "Waypoints & Coords"
+version = "1.2.0"
+description = "Koordinaten im HUD und Waypoints mit Lichtbalken. Taste M öffnet das Menü. Dimensions-Buchstabe W, N oder E vor jedem Eintrag, Koordinaten per /wp add Name X Y Z setzbar."
 authors = ["David"]
+icon = "assets/wp_coords/icon.png"
 api = "0.1"
 side = "client"
 capabilities = ["game-read", "hud", "ui", "input", "render", "storage"]
