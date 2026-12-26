@@ -3,7 +3,6 @@ name = "Waypoints & Coords"
 version = "1.2.0"
 description = "Koordinaten im HUD und Waypoints mit Lichtbalken. Taste M öffnet das Menü. Dimensions-Buchstabe W, N oder E vor jedem Eintrag, Koordinaten per /wp add Name X Y Z setzbar."
 authors = ["David"]
-icon = "assets/wp_coords/icon.png"
 api = "0.1"
 side = "client"
 capabilities = ["game-read", "hud", "ui", "input", "render", "storage"]
