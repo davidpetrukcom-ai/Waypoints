@@ -306,7 +306,8 @@ impl Waypoints {
 
 impl Mod für Wegpunkte {
     fn init() -> Result<(Self, Registration), String> {
-        input::register_key(KEY, "Waypoints-Menü", "key.keyboard.m"?;
+        input::register_key(KEY, "Waypoints-Menü", "key.keyboard.m"input::register_key(KEY, "Waypoints-Menü", "key.keyboard.m")?;
+    ?;
         let (wps, worlds, world, coords) = load();
         OK((
             Wegpunkte { wps, Welten, Welt, Koordinaten, Auswahl: None, Weltauswahl: None, Ansicht: View::Wp, angezeigt: Vec::new(), Ticks: 0 },
