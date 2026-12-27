@@ -1,7 +1,7 @@
 id = "wp_coords"
 name = "Waypoints & Coords"
-version = "1.3.0"
-description = "Koordinaten, simpler Kompass und Waypoints pro Welt-Profil mit Lichtbalken. Im HUD nur aktuelle Dimension ohne Buchstabe, im Menü mit W, N oder E."
+version = "1.3.1"
+description = "Koordinaten im HUD und Waypoints pro Dimension und Welt mit Lichtbalken. Taste M öffnet das Menü."
 authors = ["David"]
 api = "0.1"
 side = "client"
