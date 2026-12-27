@@ -663,4 +663,28 @@ impl Mod for Waypoints {
             "coords" => {
                 self.coords = !self.coords;
                 self.save();
-                self.shown
+                self.shown.clear();
+                                    }
+                }
+            }
+            L_WORLDS => self.world_sel = Some(row),
+            B_WORLD_LOAD => {
+                if let Some(r) = self.world_sel {
+                    if let Some(name) = self.worlds.get(r as usize).cloned() {
+                        self.set_world(&name);
+                        self.view = View::Wp;
+                    }
+                }
+            }
+            B_WORLD_NEW => {
+                self.new_world();
+                self.view = View::Wp;
+            }
+            B_BACK => self.view = View::Wp,
+            _ => return,
+        }
+        self.open_view();
+    }
+}
+
+horizon_mod_sdk::export_mod!(Waypoints);
