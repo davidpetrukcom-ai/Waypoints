@@ -15,7 +15,10 @@ jobs:
       - name: Mod-Tool bauen
         run: cargo install --path /tmp/launcher/horizon/crates/cargo-horizon-mod
       - name: Mod bauen
-        run: cargo horizon-mod build
+        run: |
+  sed -i 's/\xe2\x80\x8b//g' src/lib.rs
+  cargo build --verbose
+  
       - name: Mod prüfen
         run: cargo horizon-mod check target/horizon-mod/wp_coords.hmod
       - uses: actions/upload-artifact@v4
