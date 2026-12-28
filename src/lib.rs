@@ -263,11 +263,13 @@ impl Waypoints {
             if pr.dim != dim || gt + 40 < pr.gt {
                 continue;
             }
+            let gap = gt as i64 - pr.gt as i64;
             let dx = pr.x as f64 - x;
-            let dy = pr.y as f64 - y;
             let dz = pr.z as f64 - z;
             let d = (dx * dx + dz * dz).sqrt();
-            if d <= 12.0 && dy.abs() <= 24.0 {
+            let dy = (pr.y as f64 - y).abs();
+            let same_clock = gap <= 100;
+            if dy <= 60.0 && ((same_clock && d <= 100.0) || d <= 40.0) {
                 let better = match best {
                     Some((bd, _)) => d < bd,
                     None => true,
@@ -294,7 +296,7 @@ impl Waypoints {
         self.last_gt = gt;
         if changed {
             self.select_world(p.x, p.y, p.z, &p.dimension, gt);
-        } else if self.ticks % 100 == 0 {
+        } else if self.ticks % 20 == 0 {
             self.update_profile(p.x, p.y, p.z, &p.dimension, gt);
         }
     }
@@ -580,7 +582,7 @@ impl Mod for Waypoints {
                 self.update_profile(p.x, p.y, p.z, &p.dimension, c.game_time);
                 Ok(Some(format!("Aktive Welt: {id}")))
             }
-            _ => Err("Use /wp, /wp add [Name] [X Y Z] [W|N|E], /wp del <Name>, /wp toggle <Name>, /wp add [Name] [X Y Z] [W|N|E], /wp del <Name>, /wp toggle <Name>, /wp coords, /wp list, /wp world".to_string()),
+            _ => Err("Use /wp, /wp add [Name] [X Y Z] [W|N|E], /wp del <Name>, /wp toggle <Name>, /wp coords, /wp list, /wp world".to_string()),
         }
     }
 
