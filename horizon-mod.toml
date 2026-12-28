@@ -1,6 +1,6 @@
 id = "wp_coords"
 name = "Waypoints & Coords"
-version = "1.3.0"
+version = "1.3.1"
 description = "Koordinaten im HUD und Waypoints mit Lichtbalken, pro Welt gespeichert. Taste M öffnet das Menü. Kompass beim Hochschauen."
 authors = ["David"]
 api = "0.1"
